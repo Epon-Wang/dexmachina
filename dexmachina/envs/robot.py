@@ -683,9 +683,11 @@ class BaseRobot:
         new_kpt_pos = self.entity.get_links_pos()[:, self.kpt_link_idxs, :] 
         self.kpt_pos[env_idxs] = new_kpt_pos[env_idxs]
         # reset wrist pose
-        self.wrist_pose[env_idxs, :3] = new_kpt_pos[env_idxs, self.wrist_link_idx, :]
+        # wrist_link_idx indexes the entity's links, not the keypoint subset: read it from all links
+        # (indexing new_kpt_pos with it picked the wrong keypoint, and fails for hands with few links)
+        self.wrist_pose[env_idxs, :3] = self.entity.get_links_pos()[env_idxs, self.wrist_link_idx, :]
         self.wrist_pose[env_idxs, 3:] = self.entity.get_links_quat()[env_idxs, self.wrist_link_idx, :]
-   
+
         # self.contact_forces[env_idxs, :] = 0.0
         self.control_forces[env_idxs, :] = 0.0
         self.episode_length_buf[env_idxs] = 0 
