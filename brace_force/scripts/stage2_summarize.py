@@ -76,7 +76,7 @@ def main():
         if rel.parts[0] == "reference":            # reference/<clip>_static_at_first_frame
             label, clip = "static at first frame (reference, not a rollout)", rel.parts[1].split("_")[0]
         else:
-            run = rel.parts[-2]                      # simple2f-<exp>_<obj><start>-<end>-s01-u01_B..._...
+            run = rel.parts[-2]                      # <hand>-<exp>_<obj><start>-<end>-s01-u01_B..._...
             clip = re.sub(r"^([a-z]+)(\d)", r"\1-\2", run.split("_")[1].split("-s0")[0])
             label = f"{run.split('_')[0]} / {rel.parts[-1].replace('_eval', '')}"
         rows.append({"clip": clip, "policy": label, **summarize_eval(eval_dir)})

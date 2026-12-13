@@ -56,7 +56,7 @@ def read_history(wandb_file):
 
 
 def clip_of(run_name):
-    """``simple2f-s2base_laptop30-230-s01-u01_B4096_...`` -> ``laptop-30-230``."""
+    """``umi-s2base_laptop30-230-s01-u01_B4096_...`` -> ``laptop-30-230``."""
     import re
 
     return re.sub(r"^([a-z]+)(\d)", r"\1-\2", run_name.split("_")[1].split("-s0")[0])
@@ -70,7 +70,8 @@ def main():
     root = Path(args.root)
 
     runs = {}
-    for path in sorted(glob.glob(str(root / "wandb" / "offline-run-*" / "run-*.wandb"))):
+    # runs logged online are kept in "run-<time>-<id>", offline ones in "offline-run-<time>-<id>"
+    for path in sorted(glob.glob(str(root / "wandb" / "*run-*" / "run-*.wandb"))):
         name, rows = read_history(path)
         if name is None or f"-{args.exp}_" not in name or not rows:
             continue
@@ -103,7 +104,7 @@ def main():
     axes[0].legend(loc="lower left", bbox_to_anchor=(0.0, 1.0), ncol=len(runs), fontsize=8.5, frameon=False,
                    labelcolor=INK2)
     axes[-1].set_xlabel("training epoch", color=INK2, fontsize=9)
-    fig.suptitle(f"Stage 2 baseline ({args.exp}): simplified two-finger gripper, one seed per clip",
+    fig.suptitle(f"Stage 2 baseline ({args.exp}): UMI gripper, one seed per clip",
                  x=0.02, ha="left", fontsize=11.5, color=INK)
     fig.subplots_adjust(left=0.17, right=0.97, top=0.93, bottom=0.06, hspace=0.25)
     out = root / f"curves_{args.exp}.png"

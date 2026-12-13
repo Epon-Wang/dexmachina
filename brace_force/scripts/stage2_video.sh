@@ -3,7 +3,8 @@
 # without disturbing the multi-environment evaluation files already in the checkpoint's _eval folder.
 #
 # Usage:  bash brace_force/scripts/stage2_video.sh <checkpoint.pth> <gpu>
-# Writes <run>/<checkpoint>_eval/video.mp4 and a contact sheet video_frames.png (8 frames).
+# Writes <run>/<checkpoint>_eval/video.mp4, video_rollout.npy (object states of that rollout) and a
+# contact sheet video_frames.png (8 frames).
 set -euo pipefail
 CKPT=$(realpath "${1:?path to a .pth checkpoint}")
 GPU=${2:?GPU index}
@@ -13,6 +14,9 @@ mkdir -p "$EVAL_DIR"
 [ -f "$EVAL_DIR/eval_ep0.npy" ] && cp "$EVAL_DIR/eval_ep0.npy" "$EVAL_DIR/eval_ep0.npy.keep"
 cd "$REPO"
 WANDB_MODE=offline CUDA_VISIBLE_DEVICES=$GPU python -m dexmachina.rl.eval_rl_games --checkpoint "$CKPT" --num_envs 1 -rv
+# keep the object states of the recorded rollout next to the video: rollouts are not repeatable, so
+# numbers shown with the video must come from this one
+mv "$EVAL_DIR/eval_ep0.npy" "$EVAL_DIR/video_rollout.npy"
 [ -f "$EVAL_DIR/eval_ep0.npy.keep" ] && mv "$EVAL_DIR/eval_ep0.npy.keep" "$EVAL_DIR/eval_ep0.npy"
 python - "$EVAL_DIR" "${FRAMES:-}" <<'PY'
 import sys, cv2, numpy as np

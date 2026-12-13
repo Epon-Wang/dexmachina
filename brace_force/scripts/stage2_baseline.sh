@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Stage 2 baseline of the BRACE gripper track (handoff Section 9).
 #
-# Simplified two-prismatic-finger gripper (NOT the 2F-85 linkage), thumb-index kinematic retargeting,
-# DexMachina's task reward + virtual-object-controller curriculum, imitation on the gripper keypoints,
-# no BC reward, no contact reward. Everything else is the configuration of examples/train_rl.sh.
+# UMI gripper (brace_force/umi_asset.py), thumb-index kinematic retargeting, DexMachina's task reward +
+# virtual-object-controller curriculum, imitation on the gripper keypoints, no BC reward, no contact
+# reward. Everything else is the configuration of examples/train_rl.sh.
 #
 # Differences from examples/train_rl.sh, all on purpose:
-#   --hand simple2f_hand        the gripper
+#   --hand umi_hand             the gripper; its hand cfg also sets the contact impedance of the scene to 0.99
 #   -bc 0 -con 0                no BC and no contact reward; no --use_retarget_contact
 #   -imw 0.0                    imitation on keypoints only (no wrist-pose term)
 #   no --group_collisions       the gripper needs no self-collision groups
@@ -37,4 +37,4 @@ exec python "$REPO/dexmachina/rl/train_rl_games.py" -B "$NUM_ENVS" -obf -obt --m
     --action_penalty 0.01 --dialback_ep_len 80 --skip_grad --deque_len 30 --task_rew_betas 10 1 5 \
     --aux_reset_thres 0 0 0 --curr_rew_thres 0.6 0.01 0.01 0.01 -am hybrid --hybrid_scales 0.1 1.0 \
     --kp_init 80 --kv_init 5 --clip "$CLIP" -imi 0.3 -bc 0 -con 0 -ert 0.6 -exp "$EXP" \
-    --hand simple2f_hand "$@"
+    --hand umi_hand "$@"

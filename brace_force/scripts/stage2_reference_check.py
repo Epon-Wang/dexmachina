@@ -1,8 +1,8 @@
 """Is the thumb-index gripper reference load-bearing? (Stage 2 prediction, CPU only.)
 
 For every frame of a clip it takes the retargeted gripper reference that the Stage 2 baseline is
-trained from (``assets/retargeted/simple2f_hand``), finds the pad points lying within a tolerance of
-the object's parts, and asks the Stage 1 feasibility LP whether those contacts, plus the support, can
+trained from (``assets/retargeted/umi_hand``), finds the points of the finger contact faces lying
+within a tolerance of the object's parts, and asks the Stage 1 feasibility LP whether those contacts, plus the support, can
 supply the object's required wrench. The requirement is computed at DexMachina's replay speed (one
 demo frame per 1/60 s), because that is the motion the policy is asked to produce.
 
@@ -18,14 +18,13 @@ import numpy as np
 
 from brace_force.allocation import allocate_lp
 from brace_force.arctic_data import DEXMACHINA_SIM_FPS, load_sequence, parse_clip
-from brace_force.candidates import GripperSpec
-from brace_force.gripper_asset import HAND_NAME
 from brace_force.kinematics import quat_wxyz_to_matrix
 from brace_force.pipeline import Stage1Config, build_scenario, frame_problem
-from brace_force.reference_check import pad_contacts
+from brace_force.reference_check import finger_contacts
+from brace_force.umi_asset import FINGER_EFFORT, HAND_NAME
 from brace_force.urdf_params import ASSETS_DIR, load_arctic_object, with_simulated_hinge
 
-TOLERANCES = (0.005, 0.01, 0.02)     # m: how close a pad point must be to the surface to count
+TOLERANCES = (0.005, 0.01, 0.02)     # m: how close a point of a finger face must be to the surface to count
 
 
 def to_numpy(x):
@@ -41,7 +40,8 @@ def load_reference(obj, subject, clip):
     for side in ("left", "right"):
         names = list(data[side]["kpt_names"])
         kpt = to_numpy(data[side]["kpt_pos"])
-        out[side] = {"pad_a": kpt[:, names.index(f"{side}_pad_a")], "pad_b": kpt[:, names.index(f"{side}_pad_b")],
+        out[side] = {"finger_a": kpt[:, names.index(f"{side}_umi_finger_a")],
+                     "finger_b": kpt[:, names.index(f"{side}_umi_finger_b")],
                      "wrist": to_numpy(data[side]["wrist_pose"])}
     return out
 
@@ -58,9 +58,8 @@ def analyse(clip, fps, stride):
     model = with_simulated_hinge(load_arctic_object(obj))
     scenario = build_scenario(seq, model, "strict", True, Stage1Config(fps=fps, stride=1, n_pinch=0, n_push=0))
     reference = load_reference(obj, subject, use_clip)
-    spec = GripperSpec()
     frames = np.arange(start, end, stride)
-    limits = {f"{g}/pad{i}": spec.grip_force for g in ("L", "R") for i in (0, 1)}
+    limits = {f"{g}/finger{i}": FINGER_EFFORT for g in ("L", "R") for i in (0, 1)}
 
     result = {"frames": frames, "no_gripper_needed": np.zeros(len(frames), dtype=bool)}
     for tol in TOLERANCES:
@@ -80,24 +79,24 @@ def analyse(clip, fps, stride):
             for side, group in (("left", "L"), ("right", "R")):
                 ref = reference[side]
                 base_R = quat_wxyz_to_matrix(ref["wrist"][t, 3:])
-                centers = {"a": ref["pad_a"][t], "b": ref["pad_b"][t]}
+                centers = {"a": ref["finger_a"][t], "b": ref["finger_b"][t]}
                 normals = {"a": -base_R[:, 1], "b": base_R[:, 1]}
                 for part in ("base", "lid"):
-                    found = pad_contacts(centers, normals, base_R, scenario.meshes[part], part_pose[part],
-                                         part, group, spec, tol)
+                    found = finger_contacts(centers, normals, base_R, scenario.meshes[part], part_pose[part],
+                                            part, group, tol)
                     result[f"touch_{side}_{part}_{tol}"][fi] = len(found) > 0
                     contacts += found
             result[f"feasible_{tol}"][fi] = allocate_lp(frame_problem(scenario, t, contacts, limits)).feasible
-        # how far the pad centres are from the object at all (either part), for context
+        # how far the fingertip reference points are from the object at all (either part), for context
         for side in ("left", "right"):
             ref = reference[side]
             dists = []
             for part in ("base", "lid"):
                 T = part_pose[part]
-                local = (np.array([ref["pad_a"][t], ref["pad_b"][t]]) - T[:3, 3]) @ T[:3, :3]
+                local = (np.array([ref["finger_a"][t], ref["finger_b"][t]]) - T[:3, 3]) @ T[:3, :3]
                 dists.append(scenario.meshes[part].nearest.on_surface(local)[1])
             gap[side][fi] = float(np.min(dists))
-    result["pad_gap_left"], result["pad_gap_right"] = gap["left"], gap["right"]
+    result["tip_gap_left"], result["tip_gap_right"] = gap["left"], gap["right"]
     return result
 
 
@@ -116,7 +115,7 @@ def main():
         np.savez_compressed(out / f"reference_check_{clip}.npz", **r)
         needs = ~r["no_gripper_needed"]
         entry = {"frames": int(len(r["frames"])), "gripper_needed_share": float(needs.mean()),
-                 "median_pad_gap_m": {s: float(np.median(r[f"pad_gap_{s}"])) for s in ("left", "right")}}
+                 "median_tip_gap_m": {s: float(np.median(r[f"tip_gap_{s}"])) for s in ("left", "right")}}
         for tol in TOLERANCES:
             feasible = r[f"feasible_{tol}"]
             entry[f"tol_{tol}"] = {

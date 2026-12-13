@@ -5,8 +5,11 @@ object (ARCTIC clips as shipped with DexMachina), compute the wrench its contact
 whether a candidate set of gripper and environment contacts can supply it.
 
 The package is independent of Genesis and of the rest of DexMachina (numpy, scipy, trimesh only); it
-reads the object URDFs, meshes and processed sequences from `dexmachina/assets`. Nothing in
-`dexmachina/` is modified. The one script that needs the simulator is the cross-check.
+reads the object URDFs, meshes and processed sequences from `dexmachina/assets`. The force analysis
+needs no simulator; the Stage 2 scripts and the cross-check do.
+
+Changes to DexMachina itself are small: a hand cfg and asset folder for the gripper, a one-line fix in
+`envs/robot.py` (wrist pose at reset), and an optional contact setting in `envs/base_env.py` (below).
 
 ## Layout
 
@@ -19,7 +22,7 @@ reads the object URDFs, meshes and processed sequences from `dexmachina/assets`.
 | `contacts.py` | contacts, linearized friction cones, sliding contacts, grasp-matrix columns | 6.3, 6.4 |
 | `allocation.py` | the four variants: EgoCPT-style least squares, feasibility LP, minimum required friction, robust vertices | 6.3 |
 | `support.py` | the support surface as contacts with a contact mode (stick / slide / separate) | 6.4, 7.4 |
-| `candidates.py` | 2F-85 pinch and push candidates on a part, pad patches, accessibility | 6.4 |
+| `candidates.py` | pinch and push candidates of the UMI gripper on a part, pad patches, accessibility | 6.4 |
 | `arctic_data.py` | processed ARCTIC sequences; the dataset statistics of Sections 7.2 and 7.3 | 7.2, 7.3 |
 | `pipeline.py` | scenarios (strict / relaxed, with / without support), candidate-pair evaluation | 9, Stage 1 |
 
@@ -49,18 +52,35 @@ Results go to `brace_force/results/stage1/`; the report for Stages 0 and 1 is
 
 ## Stage 2: gripper baseline inside DexMachina
 
+The gripper is the UMI gripper, converted from the MuJoCo Menagerie model `umi_gripper` (MIT) with its
+meshes unchanged: two fingers on one linear rail, no closed loop. The Stage 1 analysis uses its numbers
+(83.4 mm stroke, 80 N, a 25.8 x 40 mm pad at the fingertip; `--pad-length 0.015 --pad-clearance 0.012`
+repeats it with the last 15 mm of the finger only).
+
 | Piece | Where |
 |---|---|
-| Simplified two-finger gripper (not the 2F-85 linkage) | `gripper_asset.py` → `dexmachina/assets/simple2f_hand/`, `dexmachina/envs/hand_cfgs/simple2f.py` |
+| Gripper asset and its retargeting config | `umi_asset.py` → `dexmachina/assets/umi_hand/`, `dexmachina/envs/hand_cfgs/umi.py` |
+| Thumb-index references for laptop / ketchup / mixer | `dexmachina/assets/retargeted/umi_hand/` |
+| Can a pinch hold an object in this simulator? | `scripts/pinch_hold_check.py` → `results/umi/pinch_hold.md` |
+| Video of a retargeted reference with the human hand joints | `scripts/reference_video.py` |
 | Force check of a gripper reference trajectory | `reference_check.py`, `scripts/stage2_reference_check.py` |
 | Train / evaluate / record / repeat | `scripts/stage2_baseline.sh`, `stage2_eval.sh`, `stage2_video.sh`, `stage2_repeats.sh` |
-| Learning curves, summary table | `scripts/stage2_curves.py`, `stage2_summarize.py` |
+| Static-object reference, learning curves, summary table | `scripts/stage2_static_reference.py`, `stage2_curves.py`, `stage2_summarize.py` |
+| Human demonstration next to a policy rollout | `scripts/stage2_compare_video.py` |
 | Live online copy of an offline wandb run | `scripts/wandb_mirror.py` |
 
+The asset is regenerated with `python -m brace_force.umi_asset --menagerie <mujoco_menagerie/umi_gripper>`.
 The thumb-index reference comes from DexMachina's own retargeting, run from `dexmachina/dexmachina/`:
 
 ```
-python retargeting/parallel_retarget.py --clip laptop-0-653 --hand simple2f_hand --control_steps 2000 --save_name para --save -ow
+python retargeting/parallel_retarget.py --clip laptop-0-653 --hand umi_hand --control_steps 2000 --save_name para --save -ow
 ```
+
+Contact setting. The simulator's contacts are soft constraints: an object held by friction alone creeps
+at a speed proportional to its weight, whatever the grip force. With DexMachina's defaults a pinched
+1 kg box leaves the UMI fingers in about 4 s. The UMI hand cfg therefore sets `contact_impedance: 0.99`,
+which `base_env.post_scene_build_setup` applies to every geom of the scene (0.8 mm/s for the same box).
+Hands without that key keep DexMachina's contacts; `UMI_CONTACT_IMPEDANCE=default` in the environment
+trains the UMI gripper with them (control runs).
 
 Report: `brace_force/results/stage2/REPORT.md`.
