@@ -410,6 +410,15 @@ class BaseEnv:
         if self.use_curriculum:
             self.curriculum.post_scene_build_setup()
 
+        # optional: a hand cfg may ask for stiffer contacts (hands that hold by friction alone).
+        # A contact pair uses the mean of its two geoms' parameters, hence every geom of the scene is set.
+        impedance = [cfg["contact_impedance"] for cfg in self.robot_cfgs.values() if cfg.get("contact_impedance") is not None]
+        if len(impedance) > 0:
+            sol_params = self.scene.sim.rigid_solver.geoms_info.sol_params
+            values = sol_params.to_numpy()
+            values[..., 2] = values[..., 3] = max(impedance)   # (timeconst, dampratio, dmin, dmax, width, mid, power)
+            sol_params.from_numpy(values)
+
         self.scene.step()
         self.extras = dict(log=dict())
         self.rew_dict = dict()
