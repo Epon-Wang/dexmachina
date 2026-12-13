@@ -40,11 +40,13 @@ def main():
     root = Path(args.results)
     data = json.load(open(root / "summary_all.json"))
     cfg = data["config"]
+    hi, lo = f"{cfg['grip_force_N']:.0f}", f"{cfg['min_grip_force_N']:.0f}"
     lines = ["# Stage 1 tables", "",
              f"Configuration: {cfg['fps']:.0f} FPS, Savitzky-Golay window {cfg['window']} frames, every "
              f"{cfg['stride']}rd frame analysed, {cfg['n_edges']} friction-cone edges, {cfg['n_pinch']} pinch + "
              f"{cfg['n_push']} push candidates per part, pad friction {cfg['mu_pad']}, support friction "
-             f"{cfg['mu_support']}, pad force limit {cfg['grip_force_N']:.0f} N, stroke {1000 * cfg['stroke_m']:.0f} mm. "
+             f"{cfg['mu_support']}, UMI gripper: pad force limit {cfg['grip_force_N']:.0f} N, stroke "
+             f"{1000 * cfg['stroke_m']:.1f} mm, pad {1000 * cfg['pad_m'][0]:.1f} x {1000 * cfg['pad_m'][1]:.0f} mm. "
              f"Robust set (placeholder): mass scale of each part in {list(cfg['robust_mass_scales'])}, extra hinge "
              f"Coulomb torque in {list(cfg['robust_hinge_frictions_Nm'])} N m, friction scaled by {cfg['robust_kappa']}.", ""]
 
@@ -85,13 +87,13 @@ def main():
 
     lines += ["", "## D. The best fixed pair overall: margins and variants", "",
               "κ_req = smallest scale on the nominal friction (1.0) for which the allocation is feasible; "
-              "\"at 235 N\" lets the pads use the full grip force, \"at 20 N\" limits them to the gripper's minimum "
+              f"\"at {hi} N\" lets the pads use the full grip force, \"at {lo} N\" limits them to the gripper's minimum "
               "setting; both are taken over the frames where the pads have room. Robust = feasible at every "
               "vertex of the placeholder parameter set. LS = EgoCPT-style "
               "least squares with our threshold (1 % of the required wrench norm).", "",
               "| Sequence | Scenario | Role | Feasible | Pad has no room | Grip force used, p95 | max | "
-              "Normals alone suffice (κ_req = 0) | κ_req at 235 N, p95 | "
-              "κ_req at 20 N, p95 | κ_req at 20 N above nominal | Robustly feasible | LS accepted | LS ≠ LP |",
+              f"Normals alone suffice (κ_req = 0) | κ_req at {hi} N, p95 | "
+              f"κ_req at {lo} N, p95 | κ_req at {lo} N above nominal | Robustly feasible | LS accepted | LS ≠ LP |",
               "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for s in data["sequences"]:
         for name in SCENARIOS:

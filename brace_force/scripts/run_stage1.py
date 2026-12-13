@@ -29,6 +29,7 @@ import numpy as np  # noqa: E402
 
 from brace_force.arctic_data import DEXMACHINA_SIM_FPS, list_sequences, load_sequence
 from brace_force.articulated import two_body_requirement
+from brace_force.candidates import GripperSpec
 from brace_force.pipeline import (
     Stage1Config,
     build_scenario,
@@ -101,7 +102,7 @@ def summarize_role(timeline, window_mask):
         "kappa_req_share_zero": share(kappa[~timeline["blocked"]] == 0.0),
         "kappa_req_share_inf": share(np.isinf(kappa[~timeline["blocked"]])),
         "kappa_req_finite": stats(kappa[np.isfinite(kappa)]),
-        # the same with the pads limited to the gripper's minimum grip-force setting (20 N)
+        # the same with the pads limited to the gripper's minimum grip-force setting
         "kappa_req_min_grip_finite": stats(timeline["kappa_req_min_grip"][np.isfinite(timeline["kappa_req_min_grip"])]),
         "kappa_req_min_grip_share_above_nominal": share(timeline["kappa_req_min_grip"][~timeline["blocked"]] > 1.0),
         "robust_feasible_share": share(timeline["robust_feasible"]),
@@ -124,7 +125,7 @@ def run_sequence(subject, obj_name, clip, config, out_root, processes):
     weight = sum(link.mass for link in model.links.values()) * 9.81
     summary = {"sequence": seq.name, "subject": subject, "object": obj_name, "num_frames": seq.num_frames,
                "fps": config.fps, "window_frames": config.window, "stride": config.stride,
-               "total_weight_N": weight,
+               "total_weight_N": weight, "grip_force_N": config.spec.grip_force,
                "hinge": {"damping_used": model.hinge.damping, "friction_used": model.hinge.friction,
                          "damping_in_urdf": urdf_model.hinge.damping, "friction_in_urdf": urdf_model.hinge.friction},
                "scenarios": {}}
@@ -230,9 +231,16 @@ def main():
     parser.add_argument("--fps", type=float, default=30.0)
     parser.add_argument("--n-pinch", type=int, default=12)
     parser.add_argument("--n-push", type=int, default=12)
+    parser.add_argument("--pad-length", type=float, default=None, help="m, length of the pad along the finger (default: GripperSpec)")
+    parser.add_argument("--pad-clearance", type=float, default=None, help="m, free space needed behind a pad (default: GripperSpec)")
     args = parser.parse_args()
+    spec = GripperSpec()
+    if args.pad_length is not None:
+        spec.pad_length = args.pad_length
+    if args.pad_clearance is not None:
+        spec.pad_clearance = args.pad_clearance
     config = Stage1Config(fps=args.fps, window=args.window, stride=args.stride,
-                          n_pinch=args.n_pinch, n_push=args.n_push)
+                          n_pinch=args.n_pinch, n_push=args.n_push, spec=spec)
     os.makedirs(args.out, exist_ok=True)
     summaries = []
     for subject, obj_name, clip in list_sequences():
@@ -244,7 +252,9 @@ def main():
         json.dump({"config": {"fps": config.fps, "window": config.window, "stride": config.stride,
                               "n_edges": config.n_edges, "n_pinch": config.n_pinch, "n_push": config.n_push,
                               "mu_pad": config.spec.mu, "mu_support": config.mu_support,
-                              "grip_force_N": config.spec.grip_force, "stroke_m": config.spec.stroke,
+                              "grip_force_N": config.spec.grip_force, "min_grip_force_N": config.spec.min_grip_force,
+                              "stroke_m": config.spec.stroke, "pad_m": [config.spec.pad_width, config.spec.pad_length],
+                              "pad_clearance_m": config.spec.pad_clearance, "finger_reach_m": config.spec.finger_reach,
                               "robust_mass_scales": ROBUST_MASS_SCALES,
                               "robust_hinge_frictions_Nm": ROBUST_HINGE_FRICTIONS,
                               "robust_kappa": ROBUST_KAPPA},

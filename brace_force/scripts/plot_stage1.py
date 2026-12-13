@@ -51,7 +51,7 @@ def plot_sequence(seq_dir):
                              gridspec_kw={"height_ratios": [1, 1, 1.2, 1.2, 1.6, 1.3], "hspace": 0.34})
     fig.patch.set_facecolor("white")
     fig.suptitle(f"{summary['sequence']} ({summary['subject']}): what the object needs and whether two "
-                 f"2F-85 grippers can supply it", x=0.07, ha="left", fontsize=12.5, color=INK, y=0.988)
+                 f"UMI grippers can supply it", x=0.07, ha="left", fontsize=12.5, color=INK, y=0.988)
     fig.text(0.07, 0.958, f"total weight {weight:.1f} N, time at {fps:.0f} FPS, every {summary['stride']}rd frame "
              f"analysed, nominal friction 1.0, first-order statics on a finite set of candidate contacts",
              fontsize=8.5, color=INK2)
@@ -114,7 +114,7 @@ def plot_sequence(seq_dir):
         ax.plot(tt, 100 * util, color=color, linewidth=2, label=label)
     ax.set_ylim(bottom=0)
     ax.legend(loc="lower left", bbox_to_anchor=(0.0, 1.0), fontsize=8, frameon=False, ncol=3, labelcolor=INK2)
-    style(ax, "grip force used by the\nbest fixed pair (% of 235 N)")
+    style(ax, f"grip force used by the\nbest fixed pair (% of {summary['grip_force_N']:.0f} N)")
     ax.set_xlabel("time (s)", color=INK2, fontsize=9)
 
     fig.subplots_adjust(left=0.30, right=0.94, top=0.925, bottom=0.05)

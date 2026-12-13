@@ -12,7 +12,9 @@ This is the embodiment-specific *generator*; it is a first-order geometric scree
 * a pinch uses parallel flat pads whose normal is the closing direction;
 * pinches across two parts (one pad on each) are not generated.
 
-Pad size is taken from the MuJoCo Menagerie 2F-85 model (two 22 x 18.75 mm pad boxes per finger).
+The numbers are those of the UMI gripper (``umi_asset``). Its fingers have one long flat contact face
+(25.8 x 123 mm); the "pad" of a candidate is the 40 mm at the fingertip, which is what a fingertip
+grasp puts on the object.
 """
 from dataclasses import dataclass
 
@@ -26,13 +28,13 @@ _EPS = 1e-4
 
 @dataclass
 class GripperSpec:
-    stroke: float = 0.085          # m, maximum opening (Robotiq 2F-85)
-    grip_force: float = 235.0      # N, maximum grip force (Robotiq 2F-85); used as the limit per pad
-    min_grip_force: float = 20.0   # N, lower end of the 2F-85's adjustable grip-force range
-    pad_width: float = 0.022       # m, pad face (Menagerie 2F-85)
-    pad_length: float = 0.0375     # m
-    pad_clearance: float = 0.012   # m of free space needed behind a pad (8 mm pad body plus margin)
-    finger_reach: float = 0.05     # m, how far inside a part's outline a pinch can be placed
+    stroke: float = 0.0834         # m, maximum opening (UMI gripper, measured on the Menagerie model)
+    grip_force: float = 80.0       # N, maximum grip force, used as the limit per pad (WSG 50-110: 5 - 80 N)
+    min_grip_force: float = 5.0    # N, lower end of that grip-force range
+    pad_width: float = 0.0258      # m, width of the finger's contact face (measured on the mesh)
+    pad_length: float = 0.040      # m, the part of the 123 mm face at the fingertip taken as the pad (a choice)
+    pad_clearance: float = 0.025   # m of free space needed behind a pad (finger 21 mm thick at 40 mm from its end, plus margin)
+    finger_reach: float = 0.11     # m, how far inside a part's outline a pinch can be placed (pad centre to the gripper body)
     mu: float = 1.0                # nominal pad-object friction (Genesis default; no value set in DexMachina)
     patch_tol: float = 0.0025      # m, a pad corner counts as touching if the surface is this close
 
@@ -51,7 +53,7 @@ class Interaction:
     pads: list            # [Pad]: two for a pinch, one for a push
     width: float = 0.0    # m, pad separation of a pinch
     mu: float = 1.0
-    grip_force: float = 235.0
+    grip_force: float = 80.0
 
 
 def _hits(mesh, origins, directions):
