@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<robot name="umi_left">
+  <!-- UMI gripper, converted from mujoco_menagerie/umi_gripper (MIT) by brace_force/umi_asset.py.
+       Base frame: z along the fingers, y closing direction, x finger width; finger a on +y. -->
+  <link name="root"/>
+  <joint name="root_joint" type="fixed"><origin xyz="0 0 0" rpy="0 0 0"/><parent link="root"/><child link="left_umi_base"/></joint>
+  <link name="left_umi_base">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="1"/><inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/></inertial>
+    <visual><origin xyz="0.002 0 0.022" rpy="0 0 1.57079633"/><geometry><box size="0.16 0.006 0.008"/></geometry><material name="left_umi_base_2"><color rgba="0.6 0.6 0.6 1"/></material></visual>
+    <visual><origin xyz="0.057 -0.069 0" rpy="2.22044605e-16 1.19015199 1.57079633"/><geometry><box size="0.06 0.0374 0.0002"/></geometry><material name="left_umi_base_3"><color rgba="0.05 0.05 0.05 1"/></material></visual>
+    <visual><origin xyz="0.057 0.069 0" rpy="-2.22044605e-16 -1.19015199 1.57079633"/><geometry><box size="0.06 0.0374 0.0002"/></geometry><material name="left_umi_base_4"><color rgba="0.05 0.05 0.05 1"/></material></visual>
+    <visual><origin xyz="0 0 -0.04" rpy="0 0 1.57079633"/><geometry><mesh filename="meshes/base_link.stl"/></geometry><material name="left_umi_base_5"><color rgba="0.9 0.9 0.9 1"/></material></visual>
+    <collision><origin xyz="0 0 -0.04" rpy="0 0 1.57079633"/><geometry><mesh filename="meshes/base_link.stl"/></geometry></collision>
+    <visual><origin xyz="0.07875 0.01965 -0.0587" rpy="-1.57079633 0 -1.57079633"/><geometry><mesh filename="meshes/gopro.stl"/></geometry><material name="left_umi_base_7"><color rgba="0.15 0.15 0.15 1"/></material></visual>
+    <collision><origin xyz="0.07875 0.01965 -0.0587" rpy="-1.57079633 0 -1.57079633"/><geometry><mesh filename="meshes/gopro.stl"/></geometry></collision>
+  </link>
+  <link name="left_umi_finger_a">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.080081"/><inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/></inertial>
+    <visual><origin xyz="0.00900000044 0.009278 -0.116964389" rpy="1.57079633 0 1.57079633"/><geometry><box size="0.018 0.024 0.008"/></geometry><material name="left_umi_finger_a_2"><color rgba="0.6 0.6 0.6 1"/></material></visual>
+    <visual><origin xyz="0.00300000044 -0.041722 -0.179964389" rpy="1.57079633 0 1.57079633"/><geometry><mesh filename="meshes/right_finger_holder.stl"/></geometry><material name="left_umi_finger_a_3"><color rgba="0.9 0.9 0.9 1"/></material></visual>
+    <collision><origin xyz="0.00300000044 -0.041722 -0.179964389" rpy="1.57079633 0 1.57079633"/><geometry><mesh filename="meshes/right_finger_holder.stl"/></geometry></collision>
+    <visual><origin xyz="0.0129000004 6.9388939e-17 -0.102064389" rpy="3.14159265 0 1.57079633"/><geometry><mesh filename="meshes/right_finger.stl"/></geometry><material name="left_umi_finger_a_5"><color rgba="0.92 0.68 0.24 1"/></material></visual>
+    <collision><origin xyz="0.0129000004 6.9388939e-17 -0.102064389" rpy="3.14159265 0 1.57079633"/><geometry><mesh filename="meshes/right_finger.stl"/></geometry></collision>
+  </link>
+  <joint name="L_finger_joint" type="prismatic">
+    <origin xyz="-0.00300000044 0.041722 0.139964389" rpy="0 0 0"/>
+    <parent link="left_umi_base"/><child link="left_umi_finger_a"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="0" upper="0.0417" effort="80.0" velocity="0.2"/>
+  </joint>
+  <link name="left_umi_finger_b">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.080081"/><inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/></inertial>
+    <visual><origin xyz="0.00899999956 -0.009278 -0.116964389" rpy="1.57079633 0 1.57079633"/><geometry><box size="0.018 0.024 0.008"/></geometry><material name="left_umi_finger_b_2"><color rgba="0.6 0.6 0.6 1"/></material></visual>
+    <visual><origin xyz="0.00299999956 0.041722 -0.179964389" rpy="1.57079633 0 1.57079633"/><geometry><mesh filename="meshes/left_finger_holder.stl"/></geometry><material name="left_umi_finger_b_3"><color rgba="0.9 0.9 0.9 1"/></material></visual>
+    <collision><origin xyz="0.00299999956 0.041722 -0.179964389" rpy="1.57079633 0 1.57079633"/><geometry><mesh filename="meshes/left_finger_holder.stl"/></geometry></collision>
+    <visual><origin xyz="-0.0129000004 -5.55111512e-17 -0.102064389" rpy="3.14159265 0 -1.57079633"/><geometry><mesh filename="meshes/left_finger.stl"/></geometry><material name="left_umi_finger_b_5"><color rgba="0.92 0.68 0.24 1"/></material></visual>
+    <collision><origin xyz="-0.0129000004 -5.55111512e-17 -0.102064389" rpy="3.14159265 0 -1.57079633"/><geometry><mesh filename="meshes/left_finger.stl"/></geometry></collision>
+  </link>
+  <joint name="L_finger_mimic_joint" type="prismatic">
+    <origin xyz="-0.00299999956 -0.041722 0.139964389" rpy="0 0 0"/>
+    <parent link="left_umi_base"/><child link="left_umi_finger_b"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="0" upper="0.0417" effort="80.0" velocity="0.2"/>
+    <mimic joint="L_finger_joint" multiplier="1.0" offset="0.0"/>
+  </joint>
+</robot>

@@ -1,0 +1,23 @@
+# Thumb-index retargeting for the UMI gripper (BRACE gripper track).
+# Finger a follows the human thumb tip (MANO joint 16), finger b the index tip (joint 17); vectors are
+# taken from the wrist (joint 0), as for the other hands. The mimic finger joint is not listed: it
+# follows the first through the <mimic> tag in the URDF. Written by brace_force/umi_asset.py.
+low_pass_alpha: 0.6
+scaling_factor: 1.0
+left:
+  urdf_path: umi_left_6dof.urdf
+  target_origin_link: "left_umi_base"
+  human_origin_idx: 0
+  target_finger_links: ['left_umi_finger_a', 'left_umi_finger_b']
+  human_finger_idxs: [16, 17]
+  target_joint_names: ['L_finger_joint', 'L_forearm_tx_link_joint', 'L_forearm_ty_link_joint', 'L_forearm_tz_link_joint', 'L_forearm_roll_link_joint', 'L_forearm_pitch_link_joint', 'L_forearm_yaw_link_joint']
+  wrist_body: "left_umi_base"
+
+right:
+  urdf_path: umi_right_6dof.urdf
+  target_origin_link: "right_umi_base"
+  human_origin_idx: 0
+  target_finger_links: ['right_umi_finger_a', 'right_umi_finger_b']
+  human_finger_idxs: [16, 17]
+  target_joint_names: ['R_finger_joint', 'R_forearm_tx_link_joint', 'R_forearm_ty_link_joint', 'R_forearm_tz_link_joint', 'R_forearm_roll_link_joint', 'R_forearm_pitch_link_joint', 'R_forearm_yaw_link_joint']
+  wrist_body: "right_umi_base"
