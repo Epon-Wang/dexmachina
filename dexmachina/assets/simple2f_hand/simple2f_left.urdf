@@ -1,0 +1,92 @@
+<?xml version="1.0"?>
+<robot name="simple2f_left">
+  <!-- Simplified two-prismatic-finger gripper. NOT the Robotiq 2F-85 linkage; it only carries
+       the 2F-85 pad size, stroke, grip-force limit and mass. See brace_force/gripper_asset.py. -->
+  <link name="root"/>
+  <joint name="root_joint" type="fixed">
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <parent link="root"/>
+    <child link="left_gripper_base"/>
+  </joint>
+  <link name="left_gripper_base">
+    <inertial>
+      <origin xyz="0 0 0.0425" rpy="0 0 0"/>
+      <mass value="0.8"/>
+      <inertia ixx="0.00152333" ixy="0" ixz="0" iyy="0.000721667" iyz="0" izz="0.00128167"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0.0425" rpy="0 0 0"/>
+      <geometry><box size="0.06 0.125 0.085"/></geometry>
+      <material name="left_gripper_base_color"><color rgba="0.25 0.25 0.28 1"/></material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.0425" rpy="0 0 0"/>
+      <geometry><box size="0.06 0.125 0.085"/></geometry>
+    </collision>
+  </link>
+  <link name="left_pad_a">
+    <inertial>
+      <origin xyz="0 0.008 -0.01" rpy="0 0 0"/>
+      <mass value="0.05"/>
+      <inertia ixx="2.61065e-05" ixy="0" ixz="0" iyy="2.78565e-05" iyz="0" izz="2.28333e-06"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0.012 -0.020624999999999987" rpy="0 0 0"/>
+      <geometry><box size="0.022 0.008 0.07874999999999997"/></geometry>
+      <material name="left_pad_a_color"><color rgba="0.75 0.75 0.78 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0 0.004 0" rpy="0 0 0"/>
+      <geometry><box size="0.022 0.008 0.0375"/></geometry>
+      <material name="left_pad_a_color"><color rgba="0.75 0.75 0.78 1"/></material>
+    </visual>
+    <collision>
+      <origin xyz="0 0.012 -0.020624999999999987" rpy="0 0 0"/>
+      <geometry><box size="0.022 0.008 0.07874999999999997"/></geometry>
+    </collision>
+    <collision>
+      <origin xyz="0 0.004 0" rpy="0 0 0"/>
+      <geometry><box size="0.022 0.008 0.0375"/></geometry>
+    </collision>
+  </link>
+  <joint name="L_finger_joint" type="prismatic">
+    <origin xyz="0 0.0005 0.145" rpy="0 0 0.0"/>
+    <parent link="left_gripper_base"/>
+    <child link="left_pad_a"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="0" upper="0.0425" effort="235.0" velocity="0.15"/>
+  </joint>
+  <link name="left_pad_b">
+    <inertial>
+      <origin xyz="0 0.008 -0.01" rpy="0 0 0"/>
+      <mass value="0.05"/>
+      <inertia ixx="2.61065e-05" ixy="0" ixz="0" iyy="2.78565e-05" iyz="0" izz="2.28333e-06"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0.012 -0.020624999999999987" rpy="0 0 0"/>
+      <geometry><box size="0.022 0.008 0.07874999999999997"/></geometry>
+      <material name="left_pad_b_color"><color rgba="0.75 0.75 0.78 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0 0.004 0" rpy="0 0 0"/>
+      <geometry><box size="0.022 0.008 0.0375"/></geometry>
+      <material name="left_pad_b_color"><color rgba="0.75 0.75 0.78 1"/></material>
+    </visual>
+    <collision>
+      <origin xyz="0 0.012 -0.020624999999999987" rpy="0 0 0"/>
+      <geometry><box size="0.022 0.008 0.07874999999999997"/></geometry>
+    </collision>
+    <collision>
+      <origin xyz="0 0.004 0" rpy="0 0 0"/>
+      <geometry><box size="0.022 0.008 0.0375"/></geometry>
+    </collision>
+  </link>
+  <joint name="L_finger_mimic_joint" type="prismatic">
+    <origin xyz="0 -0.0005 0.145" rpy="0 0 3.141592653589793"/>
+    <parent link="left_gripper_base"/>
+    <child link="left_pad_b"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="0" upper="0.0425" effort="235.0" velocity="0.15"/>
+    <mimic joint="L_finger_joint" multiplier="1.0" offset="0.0"/>
+  </joint>
+</robot>

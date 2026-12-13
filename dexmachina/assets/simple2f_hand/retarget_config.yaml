@@ -1,0 +1,23 @@
+# Thumb-index retargeting for the simplified two-finger gripper (BRACE gripper track, Stage 2).
+# Pad a follows the human thumb tip (MANO joint 16), pad b the index tip (joint 17); vectors are taken
+# from the wrist (joint 0), as for the other hands. The mimic finger joint is not listed: it follows
+# the first through the <mimic> tag in the URDF.
+low_pass_alpha: 0.6
+scaling_factor: 1.0
+left:
+  urdf_path: simple2f_left_6dof.urdf
+  target_origin_link: "left_gripper_base"
+  human_origin_idx: 0
+  target_finger_links: ["left_pad_a", "left_pad_b"]
+  human_finger_idxs: [16, 17]
+  target_joint_names: ['L_finger_joint', 'L_forearm_tx_link_joint', 'L_forearm_ty_link_joint', 'L_forearm_tz_link_joint', 'L_forearm_roll_link_joint', 'L_forearm_pitch_link_joint', 'L_forearm_yaw_link_joint']
+  wrist_body: "left_gripper_base"
+
+right:
+  urdf_path: simple2f_right_6dof.urdf
+  target_origin_link: "right_gripper_base"
+  human_origin_idx: 0
+  target_finger_links: ["right_pad_a", "right_pad_b"]
+  human_finger_idxs: [16, 17]
+  target_joint_names: ['R_finger_joint', 'R_forearm_tx_link_joint', 'R_forearm_ty_link_joint', 'R_forearm_tz_link_joint', 'R_forearm_roll_link_joint', 'R_forearm_pitch_link_joint', 'R_forearm_yaw_link_joint']
+  wrist_body: "right_gripper_base"
