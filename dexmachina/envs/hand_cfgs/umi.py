@@ -9,6 +9,11 @@ A parallel gripper holds an object by friction alone. With the simulator's defau
 asks for a contact impedance of 0.99 on every geom of the scene (see base_env.post_scene_build_setup).
 Set the environment variable UMI_CONTACT_IMPEDANCE=default to train with DexMachina's default contacts
 (used for the control runs), or to a number to try another value.
+
+Finger targets. A finger is position-controlled and its target cannot pass the closed position, so the
+grip force on a part of width w is at most kp * w / 2: 2 N per side on a 2 mm wall. Setting
+UMI_FINGER_OVERTRAVEL (m, e.g. 0.04 = force limit / kp) lets the target go that far past closed. The
+joint itself still stops at closed; the difference becomes grip force, up to the force limit.
 """
 import os
 from os.path import join
@@ -17,6 +22,8 @@ from dexmachina.asset_utils import get_urdf_path
 umi_asset_dir = "umi_hand/"
 _impedance = os.environ.get("UMI_CONTACT_IMPEDANCE", "0.99")
 CONTACT_IMPEDANCE = None if _impedance == "default" else float(_impedance)
+FINGER_OVERTRAVEL = float(os.environ.get("UMI_FINGER_OVERTRAVEL", "0.0"))
+FINGER_CLOSED = 0.0417        # m, upper limit of the finger joints in the URDF
 
 # finger joints are prismatic: kp in N / m, kv in N s / m, force_range in N
 UMI_ACTUATORS = {
@@ -54,6 +61,9 @@ def _side_cfg(side):
         "collision_groups": {},
         "collision_palm_name": f"{side}_umi_base",
         "contact_impedance": CONTACT_IMPEDANCE,
+        # range of the policy's finger targets, if it is to differ from the joint limits
+        "joint_limits": {f"{prefix}_{name}": (0.0, FINGER_CLOSED + FINGER_OVERTRAVEL)
+                         for name in ("finger_joint", "finger_mimic_joint")} if FINGER_OVERTRAVEL > 0 else {},
     }
 
 
