@@ -52,35 +52,36 @@ Results go to `brace_force/results/stage1/`; the report for Stages 0 and 1 is
 
 ## Stage 2: gripper baseline inside DexMachina
 
-The gripper is the UMI gripper, converted from the MuJoCo Menagerie model `umi_gripper` (MIT) with its
-meshes unchanged: two fingers on one linear rail, no closed loop. The Stage 1 analysis uses its numbers
-(83.4 mm stroke, 80 N, a 25.8 x 40 mm pad at the fingertip; `--pad-length 0.015 --pad-clearance 0.012`
-repeats it with the last 15 mm of the finger only).
+The gripper is the UMI gripper, converted from the MuJoCo Menagerie model `umi_gripper` (MIT): two
+fingers on one linear rail, no closed loop. Finger, finger-holder and camera meshes are unchanged; the
+body is cut below the rail (no handle) and the two mirror mounts on top are removed, as it would sit on
+a robot flange. The Stage 1 analysis uses its numbers (83.4 mm stroke, 80 N, a 25.8 x 40 mm pad at the
+fingertip; `--pad-length 0.015 --pad-clearance 0.012` repeats it with the last 15 mm of the finger only).
 
 | Piece | Where |
 |---|---|
 | Gripper asset and its retargeting config | `umi_asset.py` → `dexmachina/assets/umi_hand/`, `dexmachina/envs/hand_cfgs/umi.py` |
-| Thumb-index references for laptop / ketchup / mixer | `dexmachina/assets/retargeted/umi_hand/` |
+| Gripper reference from the human hand ("tiger's mouth": closes along the palm normal) | `hand_frame.py`, `wrist.py`, `scripts/handframe_reference.py` → `dexmachina/assets/retargeted/umi_hand/` (`*_vector_handframe.pt`) |
 | Can a pinch hold an object in this simulator? | `scripts/pinch_hold_check.py` → `results/umi/pinch_hold.md` |
-| Video of a retargeted reference with the human hand joints | `scripts/reference_video.py` |
+| Video of a gripper reference with the human hand joints | `scripts/reference_video.py --retarget-name <name>` |
 | Force check of a gripper reference trajectory | `reference_check.py`, `scripts/stage2_reference_check.py` |
-| Train / evaluate / record / repeat | `scripts/stage2_baseline.sh`, `stage2_eval.sh`, `stage2_video.sh`, `stage2_repeats.sh` |
+| Train; evaluate, repeat and record a finished run | `scripts/stage2_baseline.sh`; `stage2_postprocess.sh` (uses `stage2_eval.sh`, `stage2_repeats.sh`, `stage2_video.sh`) |
 | Static-object reference, learning curves, summary table | `scripts/stage2_static_reference.py`, `stage2_curves.py`, `stage2_summarize.py` |
-| Human demonstration next to a policy rollout | `scripts/stage2_compare_video.py` |
+| Human demonstration next to a policy rollout, close camera | `scripts/stage2_policy_video.py`, then `stage2_compare_video.py --close-up` |
 | Live online copy of an offline wandb run | `scripts/wandb_mirror.py` |
 
-The asset is regenerated with `python -m brace_force.umi_asset --menagerie <mujoco_menagerie/umi_gripper>`.
-The thumb-index reference comes from DexMachina's own retargeting, run from `dexmachina/dexmachina/`:
-
-```
-python retargeting/parallel_retarget.py --clip laptop-0-653 --hand umi_hand --control_steps 2000 --save_name para --save -ow
-```
+The asset is regenerated with `python -m brace_force.umi_asset --menagerie <mujoco_menagerie/umi_gripper>`,
+the gripper reference with `python -m brace_force.scripts.handframe_reference`. The older two-vector
+reference (`*_vector_para.pt`, thumb tip and index tip matched from the wrist with DexMachina's
+`retargeting/parallel_retarget.py`) leaves the gripper's roll to the thumb tip's position and is no
+longer trained on.
 
 Contact setting. The simulator's contacts are soft constraints: an object held by friction alone creeps
 at a speed proportional to its weight, whatever the grip force. With DexMachina's defaults a pinched
 1 kg box leaves the UMI fingers in about 4 s. The UMI hand cfg therefore sets `contact_impedance: 0.99`,
 which `base_env.post_scene_build_setup` applies to every geom of the scene (0.8 mm/s for the same box).
 Hands without that key keep DexMachina's contacts; `UMI_CONTACT_IMPEDANCE=default` in the environment
-trains the UMI gripper with them (control runs).
+trains the UMI gripper with them. `UMI_FINGER_OVERTRAVEL=0.04` lets the finger targets go 40 mm past
+"closed", so that the grip force reaches the 80 N limit on thin parts too (off by default).
 
 Report: `brace_force/results/stage2/REPORT.md`.
