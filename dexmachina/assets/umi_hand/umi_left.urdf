@@ -7,11 +7,9 @@
   <link name="left_umi_base">
     <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="1"/><inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/></inertial>
     <visual><origin xyz="0.002 0 0.022" rpy="0 0 1.57079633"/><geometry><box size="0.16 0.006 0.008"/></geometry><material name="left_umi_base_2"><color rgba="0.6 0.6 0.6 1"/></material></visual>
-    <visual><origin xyz="0.057 -0.069 0" rpy="2.22044605e-16 1.19015199 1.57079633"/><geometry><box size="0.06 0.0374 0.0002"/></geometry><material name="left_umi_base_3"><color rgba="0.05 0.05 0.05 1"/></material></visual>
-    <visual><origin xyz="0.057 0.069 0" rpy="-2.22044605e-16 -1.19015199 1.57079633"/><geometry><box size="0.06 0.0374 0.0002"/></geometry><material name="left_umi_base_4"><color rgba="0.05 0.05 0.05 1"/></material></visual>
-    <visual><origin xyz="0 0 -0.04" rpy="0 0 1.57079633"/><geometry><mesh filename="meshes/base_link.stl"/></geometry><material name="left_umi_base_5"><color rgba="0.9 0.9 0.9 1"/></material></visual>
-    <collision><origin xyz="0 0 -0.04" rpy="0 0 1.57079633"/><geometry><mesh filename="meshes/base_link.stl"/></geometry></collision>
-    <visual><origin xyz="0.07875 0.01965 -0.0587" rpy="-1.57079633 0 -1.57079633"/><geometry><mesh filename="meshes/gopro.stl"/></geometry><material name="left_umi_base_7"><color rgba="0.15 0.15 0.15 1"/></material></visual>
+    <visual><origin xyz="0 0 -0.04" rpy="0 0 1.57079633"/><geometry><mesh filename="meshes/base_link_trimmed.stl"/></geometry><material name="left_umi_base_3"><color rgba="0.9 0.9 0.9 1"/></material></visual>
+    <collision><origin xyz="0 0 -0.04" rpy="0 0 1.57079633"/><geometry><mesh filename="meshes/base_link_collision.stl"/></geometry></collision>
+    <visual><origin xyz="0.07875 0.01965 -0.0587" rpy="-1.57079633 0 -1.57079633"/><geometry><mesh filename="meshes/gopro.stl"/></geometry><material name="left_umi_base_5"><color rgba="0.15 0.15 0.15 1"/></material></visual>
     <collision><origin xyz="0.07875 0.01965 -0.0587" rpy="-1.57079633 0 -1.57079633"/><geometry><mesh filename="meshes/gopro.stl"/></geometry></collision>
   </link>
   <link name="left_umi_finger_a">

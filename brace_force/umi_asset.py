@@ -1,8 +1,9 @@
 """UMI gripper for DexMachina, converted from the MuJoCo Menagerie model ``umi_gripper``.
 
 Source: ``mujoco_menagerie/umi_gripper`` (MIT, Columbia Artificial Intelligence and Robotics Lab),
-itself derived from the public CAD of the Universal Manipulation Interface gripper. The meshes are
-used unchanged. The gripper is two fingers on one linear rail: two prismatic joints, no closed loop,
+itself derived from the public CAD of the Universal Manipulation Interface gripper. The finger,
+finger-holder and camera meshes are used unchanged; the body mesh is trimmed (below). The gripper is
+two fingers on one linear rail: two prismatic joints, no closed loop,
 so DexMachina's simulator represents it as it is. The second finger mirrors the first through the
 joint coupling (``mimic``), which stands in for the Menagerie model's tendon.
 
@@ -15,7 +16,11 @@ What this conversion changes:
   wrist-to-fingertip distance used for thumb-index retargeting);
 * the finger link frames sit on the contact faces, ``TIP_FROM_END`` behind the finger ends;
 * the joint range ends where the fingers meet (the Menagerie range lets them pass through each other);
-* cosmetic geometry (screws, ArUco stickers) is left out; rail and mirrors are kept as visuals.
+* the handle under the body and the two mirror mounts on top of it are cut from the body mesh, and
+  the mirrors are not drawn (``trim_base``): what remains is the gripper as it would sit on a robot
+  flange, without the parts a hand holds or looks into. The body's collision mesh is its flat part
+  only; the camera keeps its own collision mesh;
+* cosmetic geometry (screws, ArUco stickers) is left out; the rail is kept as a visual.
 
 What the simulation does not model: the fingers are 3D-printed TPU and deform on the real gripper,
 here they are rigid; link masses are recomputed from the geometry by DexMachina's loader, not taken
@@ -45,6 +50,10 @@ FINGER_EFFORT = 80.0
 FINGER_VELOCITY = 0.2         # m / s per finger
 # rotation taking base-frame coordinates to Menagerie-root coordinates: x_B = -y_root, y_B = x_root
 ROOT_FROM_BASE = np.array([[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])
+# cuts of the body mesh, in its own (Menagerie root) frame: x closing direction, -y camera side, +y underside
+BODY_UNDERSIDE_Y = 0.0075     # m, the handle is everything below this
+BODY_TOP_Y = -0.028           # m, the mirror mounts and the camera post rise above this
+MOUNT_INNER_X = 0.035         # m, the mirror mounts are outside |x| > this; the camera post is inside
 FINGER_LINKS = {side: (f"{side}_umi_finger_a", f"{side}_umi_finger_b") for side in ("left", "right")}
 BASE_LINK = {side: f"{side}_umi_base" for side in ("left", "right")}
 
@@ -83,10 +92,55 @@ def _body_geometry(body, R_body):
                 entry[5] = "0.15 0.15 0.15 1"
             seen[key] = entry
             out.append(entry)
-        elif geom.get("type") == "box" and cls == "visual":   # rail, rail blocks, mirrors
-            out.append(["box", 2 * _vec(geom.get("size"), [0, 0, 0]), R, p, False,
-                        "0.05 0.05 0.05 1" if "mirror" in geom.get("name", "") else "0.6 0.6 0.6 1"])
+        elif geom.get("type") == "box" and cls == "visual" and "mirror" not in geom.get("name", ""):   # rail, rail blocks
+            out.append(["box", 2 * _vec(geom.get("size"), [0, 0, 0]), R, p, False, "0.6 0.6 0.6 1"])
     return out
+
+
+VISUAL_MESH = {"base_link": "base_link_trimmed"}
+COLLISION_MESH = {"base_link": "base_link_collision"}
+
+
+def _keep(mesh, normal, origin):
+    """The part of a triangle mesh on the side of a plane that ``normal`` points to (the cut is left open).
+
+    Triangles crossing the plane are clipped. Written out here because trimesh's plane slicing needs
+    shapely, which the DexMachina environment does not have.
+    """
+    import trimesh
+
+    normal, origin = np.asarray(normal, dtype=float), np.asarray(origin, dtype=float)
+    triangles = np.asarray(mesh.triangles)                       # (F, 3, 3)
+    distance = (triangles - origin) @ normal                      # (F, 3), positive = kept side
+    out = [triangles[np.all(distance >= 0, axis=1)]]
+    for tri, d in zip(triangles[np.any(distance >= 0, axis=1) & np.any(distance < 0, axis=1)],
+                      distance[np.any(distance >= 0, axis=1) & np.any(distance < 0, axis=1)]):
+        polygon = []
+        for i in range(3):
+            a, b, da, db = tri[i], tri[(i + 1) % 3], d[i], d[(i + 1) % 3]
+            if da >= 0:
+                polygon.append(a)
+            if (da >= 0) != (db >= 0):
+                polygon.append(a + (b - a) * (da / (da - db)))
+        out.append(np.array([[polygon[0], polygon[k], polygon[k + 1]] for k in range(1, len(polygon) - 1)]).reshape(-1, 3, 3))
+    kept = np.concatenate(out)
+    return trimesh.Trimesh(vertices=kept.reshape(-1, 3), faces=np.arange(3 * len(kept)).reshape(-1, 3), process=True)
+
+
+def trim_base(mesh):
+    """The UMI body without its handle and mirror mounts: (mesh to draw, mesh to collide with).
+
+    ``mesh`` is the Menagerie ``base_link`` in its own frame. Drawn: everything above the handle, with
+    the two mirror mounts cut off and the camera post kept. Collision: the flat part only, without the
+    post (the simulator collides with the convex hull, which the post would inflate).
+    """
+    import trimesh
+
+    body = _keep(mesh, (0, -1, 0), (0, BODY_UNDERSIDE_Y, 0))                       # no handle
+    flat = _keep(body, (0, 1, 0), (0, BODY_TOP_Y, 0))                              # nothing rising above the body
+    middle = _keep(_keep(body, (1, 0, 0), (-MOUNT_INNER_X, 0, 0)), (-1, 0, 0), (MOUNT_INNER_X, 0, 0))
+    sides = [_keep(flat, (-1, 0, 0), (-MOUNT_INNER_X, 0, 0)), _keep(flat, (1, 0, 0), (MOUNT_INNER_X, 0, 0))]
+    return trimesh.util.concatenate([middle, *sides]), flat
 
 
 def _link_xml(name, mass, geometry, shift):
@@ -96,11 +150,14 @@ def _link_xml(name, mass, geometry, shift):
              '<inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/></inertial>']
     for kind, what, R, p, collides, rgba in geometry:
         origin = _origin(ROOT_FROM_BASE.T @ R, ROOT_FROM_BASE.T @ (p - shift))
-        shape = (f'<geometry><mesh filename="meshes/{what}.stl"/></geometry>' if kind == "mesh"
-                 else f'<geometry><box size="{_fmt(what)}"/></geometry>')
+        if kind == "mesh":      # the body is drawn with its trimmed mesh and collides with its flat part only
+            shape = f'<geometry><mesh filename="meshes/{VISUAL_MESH.get(what, what)}.stl"/></geometry>'
+            collision_shape = f'<geometry><mesh filename="meshes/{COLLISION_MESH.get(what, what)}.stl"/></geometry>'
+        else:
+            shape = collision_shape = f'<geometry><box size="{_fmt(what)}"/></geometry>'
         lines.append(f'    <visual>{origin}{shape}<material name="{name}_{len(lines)}"><color rgba="{rgba}"/></material></visual>')
         if collides:
-            lines.append(f"    <collision>{origin}{shape}</collision>")
+            lines.append(f"    <collision>{origin}{collision_shape}</collision>")
     lines.append("  </link>")
     return lines
 
@@ -171,8 +228,16 @@ def write_assets(menagerie_dir, asset_dir=ASSET_DIR):
 
     menagerie_dir, asset_dir = Path(menagerie_dir), Path(asset_dir)
     (asset_dir / "meshes").mkdir(parents=True, exist_ok=True)
+    import trimesh
+
     for stl in sorted((menagerie_dir / "assets").glob("*.stl")):
-        shutil.copy(stl, asset_dir / "meshes" / stl.name)
+        if stl.stem == "base_link":                   # shipped trimmed, see trim_base
+            drawn, collides = trim_base(trimesh.load(stl, force="mesh"))
+            drawn.export(asset_dir / "meshes" / "base_link_trimmed.stl")
+            collides.export(asset_dir / "meshes" / "base_link_collision.stl")
+            (asset_dir / "meshes" / "base_link.stl").unlink(missing_ok=True)
+        else:
+            shutil.copy(stl, asset_dir / "meshes" / stl.name)
     shutil.copy(menagerie_dir / "LICENSE", asset_dir / "LICENSE_menagerie_umi_gripper")
     dofs = ["forearm_tx", "forearm_ty", "forearm_tz", "forearm_roll", "forearm_pitch", "forearm_yaw"][::-1]
     (asset_dir / "retarget_config.yaml").write_text(retarget_config())
@@ -184,6 +249,30 @@ def write_assets(menagerie_dir, asset_dir=ASSET_DIR):
         add_forearm_dof(str(plain), str(out), dofs, BASE_LINK[side], left_hand=(side == "left"))
         written += [plain, out]
     return written
+
+
+def forward_kinematics(side, joints):
+    """Keypoint positions (T, 5, 3) and wrist pose (T, 7; position, quaternion wxyz) for joint trajectories."""
+    import pinocchio as pin
+
+    model = pin.buildModelFromUrdf(str(ASSET_DIR / f"umi_{side}_6dof.urdf"))
+    data = model.createData()
+    names = [*FINGER_LINKS[side], BASE_LINK[side], *FINGER_LINKS[side]]      # the order DexMachina saves
+    T = len(next(iter(joints.values())))
+    kpt, wrist = np.zeros((T, len(names), 3)), np.zeros((T, 7))
+    index = {name: model.joints[model.getJointId(name)].idx_q for name in joints}
+    for t in range(T):
+        q = np.zeros(model.nq)
+        for name, series in joints.items():
+            q[index[name]] = series[t]
+        pin.forwardKinematics(model, data, q)
+        pin.updateFramePlacements(model, data)
+        for k, name in enumerate(names):
+            kpt[t, k] = data.oMf[model.getFrameId(name)].translation
+        base = data.oMf[model.getFrameId(BASE_LINK[side])]
+        xyzw = Rotation.from_matrix(base.rotation).as_quat()
+        wrist[t] = [*base.translation, xyzw[3], xyzw[0], xyzw[1], xyzw[2]]
+    return kpt, names, wrist
 
 
 if __name__ == "__main__":

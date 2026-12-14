@@ -75,36 +75,18 @@
       </material>
     </visual>
     <visual>
-      <origin xyz="0.057 -0.069 0" rpy="2.22044605e-16 1.19015199 1.57079633"/>
-      <geometry>
-        <box size="0.06 0.0374 0.0002"/>
-      </geometry>
-      <material name="left_umi_base_3">
-        <color rgba="0.05 0.05 0.05 1"/>
-      </material>
-    </visual>
-    <visual>
-      <origin xyz="0.057 0.069 0" rpy="-2.22044605e-16 -1.19015199 1.57079633"/>
-      <geometry>
-        <box size="0.06 0.0374 0.0002"/>
-      </geometry>
-      <material name="left_umi_base_4">
-        <color rgba="0.05 0.05 0.05 1"/>
-      </material>
-    </visual>
-    <visual>
       <origin xyz="0 0 -0.04" rpy="0 0 1.57079633"/>
       <geometry>
-        <mesh filename="meshes/base_link.stl"/>
+        <mesh filename="meshes/base_link_trimmed.stl"/>
       </geometry>
-      <material name="left_umi_base_5">
+      <material name="left_umi_base_3">
         <color rgba="0.9 0.9 0.9 1"/>
       </material>
     </visual>
     <collision>
       <origin xyz="0 0 -0.04" rpy="0 0 1.57079633"/>
       <geometry>
-        <mesh filename="meshes/base_link.stl"/>
+        <mesh filename="meshes/base_link_collision.stl"/>
       </geometry>
     </collision>
     <visual>
@@ -112,7 +94,7 @@
       <geometry>
         <mesh filename="meshes/gopro.stl"/>
       </geometry>
-      <material name="left_umi_base_7">
+      <material name="left_umi_base_5">
         <color rgba="0.15 0.15 0.15 1"/>
       </material>
     </visual>
