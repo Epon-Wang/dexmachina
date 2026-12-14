@@ -16,14 +16,14 @@ from pathlib import Path
 import numpy as np
 
 from brace_force.arctic_data import load_sequence, parse_clip
-from brace_force.scripts.stage2_compare_video import CAMERA, FINGERS, HAND_COLORS
+from brace_force.scripts.stage2_compare_video import CAMERA, HAND_COLORS, draw_hand
 from brace_force.support import CARDBOARD_CENTER, CARDBOARD_SIZE
 from brace_force.urdf_params import arctic_urdf_path
 
 ASSETS = Path(__file__).resolve().parents[2] / "dexmachina" / "assets"
 
 
-def render_reference(hand_name, seq, start, end, camera=CAMERA):
+def render_reference(hand_name, seq, start, end, camera=CAMERA, retarget_name="para"):
     """Frames (end - start, H, W, 3): object, human hand joints and the retargeted grippers."""
     import genesis as gs
     import torch
@@ -31,7 +31,7 @@ def render_reference(hand_name, seq, start, end, camera=CAMERA):
     from dexmachina.envs.robot import get_default_robot_cfg
 
     subject = "s01"
-    reference = torch.load(ASSETS / "retargeted" / hand_name / subject / f"{seq.obj_name}_use_01_vector_para.pt",
+    reference = torch.load(ASSETS / "retargeted" / hand_name / subject / f"{seq.obj_name}_use_01_vector_{retarget_name}.pt",
                            weights_only=False, map_location="cpu")["retarget_data"]
     gs.init(backend=gs.gpu, logging_level="warning")
     scene = gs.Scene(show_viewer=False, use_visualizer=True,
@@ -69,11 +69,7 @@ def render_reference(hand_name, seq, start, end, camera=CAMERA):
         scene.clear_debug_objects()
         for side, hand in hands.items():
             hand.set_dofs_position(torch.tensor(qpos[side][t], dtype=torch.float32), zero_velocity=True)
-            joints = np.asarray(seq.world_coord[f"joints.{side}"][t], dtype=float)
-            scene.draw_debug_spheres(joints, radius=0.007, color=HAND_COLORS[side])
-            for finger in FINGERS:
-                for a, b in zip(finger[:-1], finger[1:]):
-                    scene.draw_debug_line(joints[a], joints[b], radius=0.004, color=HAND_COLORS[side])
+            draw_hand(scene, seq.world_coord[f"joints.{side}"][t], HAND_COLORS[side], radius=0.007)
         scene.step()
         frames.append(np.asarray(cam.render()[0]).copy())
     return np.array(frames)
@@ -98,16 +94,17 @@ if __name__ == "__main__":
     parser.add_argument("--hand", default="umi_hand")
     parser.add_argument("--clip", default="laptop-30-230")
     parser.add_argument("--close-up", action="store_true", help="camera closer to the object than the evaluation camera")
+    parser.add_argument("--retarget-name", default="para", help="which reference: para (thumb-index) or a Stage 3 name")
     parser.add_argument("--out", default=str(Path(__file__).resolve().parents[1] / "results" / "umi" / "videos"))
     args = parser.parse_args()
     obj, start, end, subject, use_clip = parse_clip(args.clip)
     seq = load_sequence(obj, subject, use_clip)
     camera = dict(CAMERA, pos=(0.0, -1.0, 1.55), lookat=(0.0, -0.05, 1.0), res=(640, 640)) if args.close_up else CAMERA
-    frames = render_reference(args.hand, seq, start, end, camera)
-    frames = annotate(frames, [f"{args.hand} reference, {args.clip}   frame {{i:3d}} / {{n}}",
-                               "kinematic replay, no physics; dots: human hand joints (blue left, green right)"])
+    frames = render_reference(args.hand, seq, start, end, camera, args.retarget_name)
+    frames = annotate(frames, [f"{args.hand} reference '{args.retarget_name}', {args.clip}   frame {{i:3d}} / {{n}}",
+                               "kinematic replay, no physics; dots: human hand joints (blue left, green right, thumbs yellow)"])
     os.makedirs(args.out, exist_ok=True)
-    stem = Path(args.out) / f"{args.hand}_{args.clip}_reference{'_closeup' if args.close_up else ''}"
+    stem = Path(args.out) / f"{args.hand}_{args.clip}_reference_{args.retarget_name}{'_closeup' if args.close_up else ''}"
     from moviepy.editor import ImageSequenceClip
     import cv2
 

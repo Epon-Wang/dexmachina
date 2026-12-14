@@ -1,7 +1,7 @@
 """Is the thumb-index gripper reference load-bearing? (Stage 2 prediction, CPU only.)
 
 For every frame of a clip it takes the retargeted gripper reference that the Stage 2 baseline is
-trained from (``assets/retargeted/umi_hand``), finds the points of the finger contact faces lying
+trained from (``assets/retargeted/umi_hand``, ``--retarget-name``), finds the points of the finger contact faces lying
 within a tolerance of the object's parts, and asks the Stage 1 feasibility LP whether those contacts, plus the support, can
 supply the object's required wrench. The requirement is computed at DexMachina's replay speed (one
 demo frame per 1/60 s), because that is the motion the policy is asked to produce.
@@ -31,10 +31,10 @@ def to_numpy(x):
     return x.detach().cpu().numpy() if hasattr(x, "detach") else np.asarray(x)
 
 
-def load_reference(obj, subject, clip):
+def load_reference(obj, subject, clip, name="handframe"):
     import torch
 
-    path = ASSETS_DIR / "retargeted" / HAND_NAME / subject / f"{obj}_use_{clip}_vector_para.pt"
+    path = ASSETS_DIR / "retargeted" / HAND_NAME / subject / f"{obj}_use_{clip}_vector_{name}.pt"
     data = torch.load(path, weights_only=False)["retarget_data"]
     out = {}
     for side in ("left", "right"):
@@ -52,12 +52,12 @@ def pose(R, origin):
     return T
 
 
-def analyse(clip, fps, stride):
+def analyse(clip, fps, stride, name="handframe"):
     obj, start, end, subject, use_clip = parse_clip(clip)
     seq = load_sequence(obj, subject, use_clip)
     model = with_simulated_hinge(load_arctic_object(obj))
     scenario = build_scenario(seq, model, "strict", True, Stage1Config(fps=fps, stride=1, n_pinch=0, n_push=0))
-    reference = load_reference(obj, subject, use_clip)
+    reference = load_reference(obj, subject, use_clip, name)
     frames = np.arange(start, end, stride)
     limits = {f"{g}/finger{i}": FINGER_EFFORT for g in ("L", "R") for i in (0, 1)}
 
@@ -105,13 +105,14 @@ def main():
     parser.add_argument("--clips", nargs="+", default=["laptop-30-230", "ketchup-30-230", "mixer-30-230"])
     parser.add_argument("--fps", type=float, default=DEXMACHINA_SIM_FPS)
     parser.add_argument("--stride", type=int, default=2)
+    parser.add_argument("--retarget-name", default="handframe", help="which reference: handframe (Stage 2), para, or a Stage 3 name")
     parser.add_argument("--out", default=str(Path(__file__).resolve().parents[1] / "results" / "stage2"))
     args = parser.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     summary = {}
     for clip in args.clips:
-        r = analyse(clip, args.fps, args.stride)
+        r = analyse(clip, args.fps, args.stride, args.retarget_name)
         np.savez_compressed(out / f"reference_check_{clip}.npz", **r)
         needs = ~r["no_gripper_needed"]
         entry = {"frames": int(len(r["frames"])), "gripper_needed_share": float(needs.mean()),
@@ -126,7 +127,7 @@ def main():
             }
         summary[clip] = entry
         print(clip, json.dumps(entry, indent=1))
-    json.dump({"fps": args.fps, "stride": args.stride, "clips": summary}, open(out / "reference_check.json", "w"), indent=1)
+    json.dump({"fps": args.fps, "stride": args.stride, "reference": args.retarget_name, "clips": summary}, open(out / "reference_check.json", "w"), indent=1)
 
 
 if __name__ == "__main__":
