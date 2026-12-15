@@ -85,3 +85,29 @@ trains the UMI gripper with them. `UMI_FINGER_OVERTRAVEL=0.04` lets the finger t
 "closed", so that the grip force reaches the 80 N limit on thin parts too (off by default).
 
 Report: `brace_force/results/stage2/REPORT.md`.
+
+## Stage 3: gripper reference from the force analysis
+
+The grasp comes from the Stage 1 analysis instead of the human hand: for a clip and a role (e.g. pinch on
+the base + pinch on the lid), the candidate pair feasible on most frames (feasibility LP per frame), then
+the pair and finger directions with the fewest collisions (gripper inside a part, the table or the other
+gripper). Each gripper is fixed on its part and follows the demonstration's object trajectory. With
+`--approach` it first follows the human hand (`hand_frame.py`) until that hand reaches the object, then
+backs off, slides in and closes (`plan.with_approach`), so episodes start like the Stage 2 baseline's.
+
+| Piece | Where |
+|---|---|
+| Contact candidates on the simulator's collision geometry (union of the convex pieces) | `pipeline.load_collision_meshes`, `scripts/run_stage1.py --geometry collision` |
+| Gripper pose from a candidate, pair choice, collision screens, approach phase | `plan.py` |
+| Reference in DexMachina's format (`*_vector_<name>.pt`, with the part each gripper holds) | `scripts/stage3_reference.py` |
+| Imitation variants (default off): reference moved with its part; potential-based term | `--imi_object_frame`, `--imi_mode potential` (`dexmachina/envs/rewards.py`) |
+| Replay a reference with physics and no policy | `scripts/stage3_openloop.py` |
+| Did the policy establish the planned grasp? | `scripts/stage3_grasp_check.py` |
+
+```
+python -m brace_force.scripts.run_stage1 --geometry collision --objects mixer --out brace_force/results/stage1/collision
+python -m brace_force.scripts.stage3_reference --clip mixer-30-230 --role pinch pinch --name bracea --approach
+STAGE=stage3 EXP=s3aworld bash brace_force/scripts/stage2_baseline.sh mixer-30-230 <gpu> --retarget_name bracea
+```
+
+Report: `brace_force/results/stage3/REPORT.md`.
