@@ -38,6 +38,8 @@ def get_all_env_cfg(args, device, load_retarget_data=True):
     reward_cfg['use_retarget_contact'] = args.use_retarget_contact 
     reward_cfg['retarget_objframe'] = not args.retarget_worldfr
     reward_cfg['action_penalty'] = args.action_penalty
+    reward_cfg['imi_mode'] = getattr(args, 'imi_mode', 'state')
+    reward_cfg['imi_object_frame'] = getattr(args, 'imi_object_frame', False)
 
     if args.objdex_baseline:
         print("Setting action mode to hybrid for objdex baseline and task rew beta to lower")
@@ -277,6 +279,9 @@ def get_common_argparser():
     parser.add_argument('--action_penalty', '-ap', type=float, default=0.0)
     parser.add_argument('--imi_rew_weight', '-imi', type=float, default=0.0)
     parser.add_argument('--imi_wrist_weight', '-imw', type=float, default=0.5) 
+    # BRACE gripper track: optional variants of the imitation reward (see envs/rewards.py)
+    parser.add_argument('--imi_mode', type=str, default='state', choices=['state', 'potential'])
+    parser.add_argument('--imi_object_frame', action='store_true')
     parser.add_argument('--contact_rew_weight', '-con', type=float, default=0.0)
     parser.add_argument('--bc_rew_weight', '-bc', type=float, default=0.0)
     parser.add_argument('--bc_beta', '-beta', type=float, default=500.0)

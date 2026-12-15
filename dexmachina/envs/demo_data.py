@@ -128,6 +128,10 @@ def load_genesis_retarget_data(
             kpts_data=kpt_info,
             wrist_pose=wrist_pose, # need this for contact frame reward
             ) 
+        if loaded.get('anchor_part') is not None:
+            # object part the reference is attached to and its demo pose, for object-frame imitation
+            retarget_data[side]['anchor_part'] = loaded['anchor_part']
+            retarget_data[side]['anchor_pose'] = loaded['anchor_pose'][frame_start:frame_end]
     return demo_data, retarget_data
 
 def load_contact_retarget_data(

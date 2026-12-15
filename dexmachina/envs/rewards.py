@@ -25,6 +25,11 @@ def get_reward_cfg(last_n_frame=-1):
         "imi_wrist_rot_beta": 3.0,
         "imi_wrist_pos_beta": 10.0,
         "imi_fingertip_beta": 20.0,
+        # optional (BRACE gripper track, Stage 3): "potential" pays gamma * Phi(s') - Phi(s) instead of Phi(s)
+        "imi_mode": "state",
+        "imi_potential_gamma": 0.99,
+        # optional: re-anchor each hand's reference keypoints to the object part named in its retarget data
+        "imi_object_frame": False,
 
         "bc_rew_weight": 0.0,
         "bc_beta": 500.0,
@@ -49,6 +54,15 @@ def get_reward_cfg(last_n_frame=-1):
 
     } 
     return reward_cfg
+
+def _quat_wxyz_to_matrix(q):
+    """(N, 4) unit quaternions (w, x, y, z) -> (N, 3, 3) rotation matrices."""
+    w, x, y, z = q.unbind(-1)
+    return torch.stack([
+        1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y),
+        2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x),
+        2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)], dim=-1).reshape(q.shape[:-1] + (3, 3))
+
 
 class RewardModule:
     def __init__(self, reward_cfg, demo_data, retarget_data, device):
@@ -96,6 +110,13 @@ class RewardModule:
         self.multiply_frame_contact = reward_cfg.get("multiply_frame_contact", True) 
         self.mask_zero_contact = reward_cfg.get("mask_zero_contact", True)
         self.contact_rew_function = reward_cfg.get("contact_rew_function", "exp")
+        self.imi_mode = reward_cfg.get("imi_mode", "state")
+        assert self.imi_mode in ("state", "potential"), f"unknown imi_mode {self.imi_mode}"
+        assert not (self.imi_mode == "potential" and self.multiply_all_rew), "potential imitation needs additive rewards"
+        self.imi_gamma = reward_cfg.get("imi_potential_gamma", 0.99)
+        self.imi_object_frame = reward_cfg.get("imi_object_frame", False)
+        self.anchor_part = {"left": None, "right": None}
+        self.phi_prev = None
         self.load_demo(demo_data, retarget_data, device) 
 
     def load_demo(self, demo_data, retarget_data, device):
@@ -117,6 +138,11 @@ class RewardModule:
                     retarget_data[side]['kpts_data']['kpt_pos'], 
                     dtype=torch.float32, device=device
                 )
+                # object frame: the demo pose of the part this hand's reference is attached to
+                if self.imi_object_frame and retarget_data[side].get('anchor_part') is not None:
+                    self.anchor_part[side] = retarget_data[side]['anchor_part']
+                    self.demo_tensors[f"anchor_pose_{side}"] = torch.as_tensor(
+                        retarget_data[side]['anchor_pose'], dtype=torch.float32).to(device)
         if self.contact_rew_weight > 0.0 or (self.use_imi_rew and self.imi_wrist_weight > 0.0):
             # load wrist pose for contact reward
             for side in ['left', 'right']:
@@ -204,10 +230,22 @@ class RewardModule:
             task_rew[tomask] = 0.0
         return task_rew, rew_dict
 
-    def compute_keypoint_dist(self, keypoint_pos, episode_length_buf, left_hand=True):
-        demo_key = "kpts_left" if left_hand else "kpts_right"
-        demo_kpts = self.match_demo_state(demo_key, episode_length_buf) 
+    def compute_keypoint_dist(self, keypoint_pos, episode_length_buf, left_hand=True, anchor_pose=None):
+        side = "left" if left_hand else "right"
+        demo_kpts = self.match_demo_state(f"kpts_{side}", episode_length_buf) 
+        if self.imi_object_frame and self.anchor_part[side] is not None and anchor_pose is not None:
+            # move the reference with its part: p_now + R_now R_demo^T (k - p_demo)
+            demo_anchor = self.match_demo_state(f"anchor_pose_{side}", episode_length_buf)
+            R_demo, R_now = _quat_wxyz_to_matrix(demo_anchor[:, 3:]), _quat_wxyz_to_matrix(anchor_pose[:, 3:])
+            local = torch.einsum("bji,bkj->bki", R_demo, demo_kpts - demo_anchor[:, None, :3])
+            demo_kpts = torch.einsum("bij,bkj->bki", R_now, local) + anchor_pose[:, None, :3]
         return position_distance(keypoint_pos, demo_kpts)
+
+    def reset_potential(self, env_idxs, phi):
+        """Potential imitation: set Phi of the state an environment was just reset to (``phi`` for all envs)."""
+        if self.phi_prev is None:
+            self.phi_prev = torch.zeros_like(phi)
+        self.phi_prev[env_idxs] = phi[env_idxs].detach()
     
     def compute_wrist_reward(self, wrist_pose, episode_length_buf, side='left'):
         demo_wrist = self.match_demo_state(f"wrist_pose_{side}", episode_length_buf)
@@ -225,9 +263,13 @@ class RewardModule:
         kpts_left: torch.Tensor,
         kpts_right: torch.Tensor,
         episode_length_buf: torch.Tensor,
+        anchor_poses=None,
     ): 
-        fingertip_dist_left = self.compute_keypoint_dist(kpts_left, episode_length_buf, left_hand=True)
-        fingertip_dist_right = self.compute_keypoint_dist(kpts_right, episode_length_buf, left_hand=False)
+        anchor_poses = anchor_poses or {}
+        fingertip_dist_left = self.compute_keypoint_dist(kpts_left, episode_length_buf, left_hand=True,
+                                                         anchor_pose=anchor_poses.get("left"))
+        fingertip_dist_right = self.compute_keypoint_dist(kpts_right, episode_length_buf, left_hand=False,
+                                                          anchor_pose=anchor_poses.get("right"))
         fingertip_dist = torch.mean( (fingertip_dist_left + fingertip_dist_right) / 2.0 , dim=-1) # (B, num_links) -> (B,)
         beta = self.cfg["imi_fingertip_beta"]
         if self.exp_kpt_first:
@@ -562,6 +604,8 @@ class RewardModule:
         wrist_pose_right,
         contact_forces, # shape (N, num_obj_links, num_hand_links, 3)
         episode_length_buf,
+        anchor_poses=None,  # optional {side: (N, 7)} pose of the part each hand's reference is attached to
+        terminal=None,      # optional (N,) bool: episode ends here without bootstrapping (potential imitation)
     ):  
         demo_pos = self.match_demo_state("obj_pos", episode_length_buf)
         demo_quat = self.match_demo_state("obj_quat", episode_length_buf) 
@@ -580,13 +624,22 @@ class RewardModule:
         if self.use_imi_rew: 
             imi_rew, imi_rew_dict = self.compute_imitation_reward(
                 wrist_pose_left, wrist_pose_right,
-                kpts_left, kpts_right, episode_length_buf
+                kpts_left, kpts_right, episode_length_buf, anchor_poses
             )
             if "well_track" in rew_dict and self.mask_well_track:
                 # use well_track to mask out the imitation reward
                 imi_rew = torch.where(rew_dict["well_track"], torch.zeros_like(imi_rew), imi_rew) 
             # rew += imi_rew
             rew_dict.update(imi_rew_dict)
+            imi_term = imi_rew
+            if self.imi_mode == "potential":
+                # gamma * Phi(s') - Phi(s), with Phi = the state score and Phi = 0 at a true terminal state
+                if self.phi_prev is None:
+                    self.phi_prev = torch.zeros_like(imi_rew)
+                phi_next = imi_rew if terminal is None else torch.where(terminal, torch.zeros_like(imi_rew), imi_rew)
+                imi_term = self.imi_gamma * phi_next - self.phi_prev
+                self.phi_prev = imi_rew.detach().clone()
+                rew_dict["imi_shaped"] = imi_term
  
         if self.contact_rew_weight > 0.0: 
             obj_pose = torch.cat([obj_pos, obj_quat], dim=1)
@@ -630,7 +683,7 @@ class RewardModule:
             rew += aux_rew * 0.5
         else:
             if self.use_imi_rew:
-                rew += imi_rew
+                rew += imi_term
             if self.contact_rew_weight > 0.0:
                 rew += contact_rew
             if self.bc_rew_weight > 0.0:

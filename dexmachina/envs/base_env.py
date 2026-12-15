@@ -675,6 +675,9 @@ class BaseEnv:
             wrist_pose_left=self.robots['left'].wrist_pose,
             wrist_pose_right=self.robots['right'].wrist_pose,
             contact_forces=None,
+            anchor_poses=self._imitation_anchor_poses(),
+            # a true end of episode, not a time-out (time-outs are bootstrapped)
+            terminal=self.reset_terminated & ~self.reset_time_outs,
             )
         if self.use_contact_reward:
             reward_kwargs.update(
@@ -935,6 +938,14 @@ class BaseEnv:
         for k, obj in self.objects.items():
             obj.reset_idx(env_idxs, self.episode_start_buf[env_idxs])
 
+        if self.reward_module.use_imi_rew and self.reward_module.imi_mode == "potential":
+            # potential imitation: Phi of the state the environments were just reset to
+            phi, _ = self.reward_module.compute_imitation_reward(
+                self.robots['left'].wrist_pose, self.robots['right'].wrist_pose,
+                self.robots['left'].kpt_pos, self.robots['right'].kpt_pos,
+                self.episode_length_buf, self._imitation_anchor_poses(fresh=True))
+            self.reward_module.reset_potential(env_idxs, phi)
+
         self.last_actions[env_idxs] = 0.0
         
         self.reset_buf[env_idxs] = True
@@ -961,6 +972,24 @@ class BaseEnv:
             self.contact_link_pos[env_idxs] = 0.0
             self.contact_link_valid[env_idxs] = False  
          
+    def _imitation_anchor_poses(self, fresh=False):
+        """{side: (N, 7)} pose of the object part each hand's imitation reference is attached to (object-frame
+        imitation only). ``fresh`` reads the simulator instead of the buffers, which are stale right after a reset."""
+        module = self.reward_module
+        if not module.imi_object_frame or self.n_objects != 1:
+            return None
+        obj = self.objects[self.object_names[0]]
+        out = {}
+        for side, part in module.anchor_part.items():
+            if part is None:
+                continue
+            idx = obj.link_names.index(part)
+            if fresh:
+                out[side] = torch.cat([obj.entity.get_links_pos()[:, idx], obj.entity.get_links_quat()[:, idx]], dim=-1)
+            else:
+                out[side] = obj.get_part_pose(part)
+        return out
+
     def reset(self): 
         # reset all envs
         env_idxs = torch.arange(self.num_envs)
