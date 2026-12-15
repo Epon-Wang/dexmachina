@@ -125,6 +125,37 @@ def load_part_meshes(obj_name):
             for part, link in PART_LINK.items()}
 
 
+def load_collision_meshes(obj_name):
+    """The geometry the simulator collides with: per part, the union of its convex pieces, in the link frame.
+
+    DexMachina simulates the ``decomp`` URDFs, whose parts are a few convex pieces each. They fill
+    hollows of the surface mesh and miss some of its detail, so a contact that exists on the surface
+    mesh need not exist in the simulator. The union is built with pymeshlab.
+    """
+    import glob
+
+    import pymeshlab
+
+    from .urdf_params import ASSETS_DIR
+
+    out = {}
+    for part, link in PART_LINK.items():
+        files = sorted(glob.glob(str(ASSETS_DIR / "arctic" / obj_name / "decomp" / f"{link}_watertight_tiny_part*.obj")))
+        hulls = [trimesh.load(f, force="mesh").convex_hull for f in files]
+        merged = pymeshlab.Mesh(vertex_matrix=np.asarray(hulls[0].vertices, dtype=np.float64),
+                                face_matrix=np.asarray(hulls[0].faces, dtype=np.int32))
+        for hull in hulls[1:]:
+            pair = pymeshlab.MeshSet()
+            pair.add_mesh(merged)
+            pair.add_mesh(pymeshlab.Mesh(vertex_matrix=np.asarray(hull.vertices, dtype=np.float64),
+                                         face_matrix=np.asarray(hull.faces, dtype=np.int32)))
+            pair.generate_boolean_union(first_mesh=0, second_mesh=1)
+            result = pair.current_mesh()
+            merged = pymeshlab.Mesh(vertex_matrix=result.vertex_matrix(), face_matrix=result.face_matrix())
+        out[part] = trimesh.Trimesh(merged.vertex_matrix(), merged.face_matrix(), process=True)
+    return out
+
+
 def build_scenario(seq, model, protocol="strict", support=True, config=None, meshes=None):
     config = config or Stage1Config()
     if protocol not in ("strict", "relaxed"):

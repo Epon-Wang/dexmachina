@@ -34,6 +34,7 @@ from brace_force.pipeline import (
     Stage1Config,
     build_scenario,
     evaluate_pairs,
+    load_collision_meshes,
     load_part_meshes,
     pair_timelines,
     parameter_vertices,
@@ -112,7 +113,7 @@ def summarize_role(timeline, window_mask):
     return out
 
 
-def run_sequence(subject, obj_name, clip, config, out_root, processes):
+def run_sequence(subject, obj_name, clip, config, out_root, processes, geometry="surface"):
     global _TIMELINE_ARGS
     seq = load_sequence(obj_name, subject, clip)
     # masses, CoMs and inertias from the URDF; hinge resistance as the simulator applies it
@@ -120,7 +121,8 @@ def run_sequence(subject, obj_name, clip, config, out_root, processes):
     model = with_simulated_hinge(urdf_model)
     out_dir = Path(out_root) / f"{subject}_{seq.name}"
     out_dir.mkdir(parents=True, exist_ok=True)
-    meshes = load_part_meshes(obj_name)
+    # "surface": the fine surface meshes; "collision": the convex pieces the simulator collides with
+    meshes = load_collision_meshes(obj_name) if geometry == "collision" else load_part_meshes(obj_name)
     vertices = parameter_vertices(model, ROBUST_MASS_SCALES, ROBUST_HINGE_FRICTIONS)
     weight = sum(link.mass for link in model.links.values()) * 9.81
     summary = {"sequence": seq.name, "subject": subject, "object": obj_name, "num_frames": seq.num_frames,
@@ -233,6 +235,8 @@ def main():
     parser.add_argument("--n-push", type=int, default=12)
     parser.add_argument("--pad-length", type=float, default=None, help="m, length of the pad along the finger (default: GripperSpec)")
     parser.add_argument("--pad-clearance", type=float, default=None, help="m, free space needed behind a pad (default: GripperSpec)")
+    parser.add_argument("--geometry", choices=["surface", "collision"], default="surface",
+                        help="part geometry for the contact candidates: the surface meshes, or the simulator's convex pieces")
     args = parser.parse_args()
     spec = GripperSpec()
     if args.pad_length is not None:
@@ -247,7 +251,7 @@ def main():
         if obj_name not in args.objects:
             continue
         print(f"{subject} {obj_name}_use_{clip}", flush=True)
-        summaries.append(run_sequence(subject, obj_name, clip, config, args.out, args.processes))
+        summaries.append(run_sequence(subject, obj_name, clip, config, args.out, args.processes, args.geometry))
     with open(Path(args.out) / "summary_all.json", "w") as f:
         json.dump({"config": {"fps": config.fps, "window": config.window, "stride": config.stride,
                               "n_edges": config.n_edges, "n_pinch": config.n_pinch, "n_push": config.n_push,
@@ -255,6 +259,7 @@ def main():
                               "grip_force_N": config.spec.grip_force, "min_grip_force_N": config.spec.min_grip_force,
                               "stroke_m": config.spec.stroke, "pad_m": [config.spec.pad_width, config.spec.pad_length],
                               "pad_clearance_m": config.spec.pad_clearance, "finger_reach_m": config.spec.finger_reach,
+                              "geometry": args.geometry,
                               "robust_mass_scales": ROBUST_MASS_SCALES,
                               "robust_hinge_frictions_Nm": ROBUST_HINGE_FRICTIONS,
                               "robust_kappa": ROBUST_KAPPA},
