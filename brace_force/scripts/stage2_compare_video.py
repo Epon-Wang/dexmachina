@@ -94,7 +94,7 @@ def read_video(path):
     return np.array(frames)
 
 
-def compose(demo, policy, clip, label, rollout=None, demo_state=None):
+def compose(demo, policy, clip, label, rollout=None, demo_state=None, title="policy rollout"):
     """Stack the two views with a header and, if the rollout data is given, per-frame numbers."""
     import cv2
 
@@ -109,7 +109,7 @@ def compose(demo, policy, clip, label, rollout=None, demo_state=None):
         cv2.putText(canvas, f"{clip}   frame {i:3d} / {n}", (10, 22), font, 0.6, white, 1, cv2.LINE_AA)
         cv2.putText(canvas, "human demonstration (ARCTIC)", (10, 48), font, 0.55, white, 1, cv2.LINE_AA)
         cv2.putText(canvas, "hand joints: blue = left, green = right, thumbs yellow", (10, 68), font, 0.45, gray, 1, cv2.LINE_AA)
-        cv2.putText(canvas, f"policy rollout: {label}", (w + 16, 48), font, 0.55, white, 1, cv2.LINE_AA)
+        cv2.putText(canvas, f"{title}: {label}", (w + 16, 48), font, 0.55, white, 1, cv2.LINE_AA)
         if rollout is not None and i < len(rollout):
             err = 100 * np.linalg.norm(rollout[i, :3] - demo_state[i, :3])
             text = (f"base error {err:5.1f} cm   joint angle {rollout[i, 7]:.2f} rad "
@@ -130,12 +130,14 @@ def main():
     eval_dir = Path(args.eval_dir)
     run = eval_dir.parent.name                       # <hand>-<exp>_<obj><start>-<end>-s01-u01_B...
     hand = run.split("-")[0]
+    exp = run.split("_")[0].split("-", 1)[1]           # s2base, s3world, ...; part of the names except for s2base
+    prefix = "" if exp == "s2base" else f"{exp}_"
     clip = re.sub(r"^([a-z]+)(\d)", r"\1-\2", run.split("_")[1].split("-s0")[0])
     obj, start, end, subject, use_clip = parse_clip(clip)
     seq = load_sequence(obj, subject, use_clip)
     tag = eval_dir.name.replace("_eval", "")
     tag = "best_reward" if tag == f"{hand}_hand" else re.sub(rf"^last_{hand}_hand_(ep_\d+).*", r"\1", tag)
-    label = args.label or f"{hand} gripper, {tag.replace('_', ' ')}"
+    label = args.label or f"{hand} gripper, {prefix.replace('_', ', ')}{tag.replace('_', ' ')}"
 
     stem = "video_close" if args.close_up else "video"
     policy = read_video(eval_dir / f"{stem}.mp4")
@@ -151,7 +153,7 @@ def main():
 
     frames = compose(demo, policy, clip, label, rollout, demo_state)
     os.makedirs(args.out, exist_ok=True)
-    stem = Path(args.out) / f"{clip}_{tag}_demo_vs_policy{'_closeup' if args.close_up else ''}"
+    stem = Path(args.out) / f"{clip}_{prefix}{tag}_demo_vs_policy{'_closeup' if args.close_up else ''}"
     from moviepy.editor import ImageSequenceClip
 
     ImageSequenceClip(frames, fps=30).write_videofile(str(stem) + ".mp4", codec="libx264", logger=None)
